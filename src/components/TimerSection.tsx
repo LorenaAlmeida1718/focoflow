@@ -15,6 +15,7 @@ const TimerSection: React.FC = () => {
   } = useTimer();
 
   const [tempPlaylistUrl, setTempPlaylistUrl] = useState(playlistUrl);
+  const [showPlayer, setShowPlayer] = useState(false);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -24,13 +25,50 @@ const TimerSection: React.FC = () => {
 
   const handlePlaylistSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setPlaylistUrl(tempPlaylistUrl);
+    if (tempPlaylistUrl.trim()) {
+      setPlaylistUrl(tempPlaylistUrl);
+      setShowPlayer(true);
+    }
   };
 
-  const isValidUrl = (url: string) => {
-    return url.includes('spotify.com') || url.includes('youtube.com') || url.includes('music.youtube.com');
+  const getEmbedUrl = (url: string) => {
+    // YouTube Music
+    if (url.includes('music.youtube.com')) {
+      const videoId = url.match(/[?&]v=([^&]+)/)?.[1];
+      if (videoId) {
+        return `https://www.youtube.com/embed/${videoId}?autoplay=1&loop=1&playlist=${videoId}`;
+      }
+    }
+    
+    // YouTube regular
+    if (url.includes('youtube.com/watch')) {
+      const videoId = url.match(/[?&]v=([^&]+)/)?.[1];
+      if (videoId) {
+        return `https://www.youtube.com/embed/${videoId}?autoplay=1&loop=1&playlist=${videoId}`;
+      }
+    }
+    
+    // YouTube playlist
+    if (url.includes('youtube.com/playlist')) {
+      const playlistId = url.match(/[?&]list=([^&]+)/)?.[1];
+      if (playlistId) {
+        return `https://www.youtube.com/embed/videoseries?list=${playlistId}&autoplay=1&loop=1`;
+      }
+    }
+    
+    // Spotify
+    if (url.includes('spotify.com')) {
+      const spotifyId = url.match(/spotify\.com\/(playlist|album|track)\/([a-zA-Z0-9]+)/);
+      if (spotifyId) {
+        return `https://open.spotify.com/embed/${spotifyId[1]}/${spotifyId[2]}?utm_source=generator&theme=0`;
+      }
+    }
+    
+    return null;
   };
 
+  const embedUrl = playlistUrl ? getEmbedUrl(playlistUrl) : null;
+  const isValidUrl = embedUrl !== null;
   return (
     <div className="space-y-6">
       {/* Music Player */}
@@ -45,7 +83,7 @@ const TimerSection: React.FC = () => {
             type="url"
             value={tempPlaylistUrl}
             onChange={(e) => setTempPlaylistUrl(e.target.value)}
-            placeholder="Insira o link da sua playlist (Spotify ou YouTube Music)"
+            placeholder="Insira o link da sua playlist (Spotify, YouTube ou YouTube Music)"
             className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           />
           
@@ -54,28 +92,57 @@ const TimerSection: React.FC = () => {
               type="submit"
               className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors text-sm"
             >
-              Definir Playlist
+              Incorporar Playlist
             </button>
             
-            {playlistUrl && isValidUrl(playlistUrl) && (
-              <a
-                href={playlistUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm flex items-center space-x-1"
+            {showPlayer && (
+              <button
+                type="button"
+                onClick={() => setShowPlayer(!showPlayer)}
+                className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm"
               >
-                <ExternalLink className="w-4 h-4" />
-                <span>Abrir</span>
-              </a>
+                {showPlayer ? 'Ocultar' : 'Mostrar'} Player
+              </button>
             )}
           </div>
         </form>
 
-        {playlistUrl && (
+        {playlistUrl && !isValidUrl && (
+          <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+            <p className="text-red-700 text-sm">
+              ⚠️ URL não suportada. Use links do Spotify, YouTube ou YouTube Music.
+            </p>
+          </div>
+        )}
+
+        {playlistUrl && isValidUrl && !showPlayer && (
           <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
             <p className="text-green-700 text-sm">
-              ✓ Playlist configurada! A música começará quando você iniciar o cronômetro.
+              ✓ Playlist incorporada! Clique em "Mostrar Player" para visualizar.
             </p>
+          </div>
+        )}
+
+        {/* Embedded Player */}
+        {showPlayer && embedUrl && (
+          <div className="mt-4">
+            <div className="bg-gray-100 rounded-lg p-4">
+              <iframe
+                src={embedUrl}
+                width="100%"
+                height="352"
+                frameBorder="0"
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                loading="lazy"
+                className="rounded-lg"
+                title="Music Player"
+              ></iframe>
+            </div>
+            <div className="mt-2 text-center">
+              <p className="text-sm text-gray-600">
+                Player incorporado • A música tocará automaticamente quando disponível
+              </p>
+            </div>
           </div>
         )}
       </div>
